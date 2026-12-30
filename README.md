@@ -6,7 +6,7 @@
 
 ## Verify
 
-Use a full clone of this repository. For a shallow checkout, run `git fetch --unshallow`. Use Python 3.10+, authenticated GitHub CLI and a clean checkout of [the pinned application verifier](https://github.com/Tabletop-Games/Pathwise/tree/6226be17a972488e8dbe4525d9fe8297f0f8fa30) with Flutter dependencies installed.
+Use a full clone of this repository. For a shallow checkout, run `git fetch --unshallow`. Use Python 3.10+, authenticated GitHub CLI and a clean checkout of [the pinned application verifier](https://github.com/Tabletop-Games/Pathwise/tree/3b3b9b596e4a5569a5b5a9f4e3316379fcedef64) with Flutter dependencies installed.
 
 ```sh
 python3 -m unittest

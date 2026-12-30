@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO = 'Tabletop-Games/Pathwise-Catalogue'
-APP = '6226be17a972488e8dbe4525d9fe8297f0f8fa30'
+APP = '3b3b9b596e4a5569a5b5a9f4e3316379fcedef64'
 FILES = ('manifest.json', 'manifest.sig')
 
 
