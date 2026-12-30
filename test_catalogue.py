@@ -59,21 +59,22 @@ class HistoryTest(unittest.TestCase):
                 c.check_pack(folder, pack)
 
 
-    def test_original_release_requires_both_matching_files(self):
+    def test_rejects_duplicate_assets_and_obsolete_checksums(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = c.Path(tmp)
-            original = folder / 'pack-000010.pwc'
-            original.write_bytes(b'test')
-            pack = dict(self.original[9], bytes=4, sha256=c.digest(original))
-            (folder / 'SHA256SUMS').write_text(f"{pack['sha256']}  {original.name}\n")
-            alias = original.with_suffix('.pwlp')
-            alias.write_bytes(b'test')
-            c.check_pack(folder, pack, legacy=True)
-            with self.assertRaises(ValueError):
+            file = folder / 'pack-000010.pwlp'
+            file.write_bytes(b'test')
+            pack = dict(self.original[9], bytes=4, sha256=c.digest(file))
+            sums = folder / 'SHA256SUMS'
+            sums.write_bytes(c.checksum(pack))
+            duplicate = file.with_suffix('.pwc')
+            duplicate.write_bytes(file.read_bytes())
+            with self.assertRaisesRegex(ValueError, 'unexpected assets'):
                 c.check_pack(folder, pack)
-            alias.write_bytes(b'fail')
-            with self.assertRaises(ValueError):
-                c.check_pack(folder, pack, legacy=True)
+            duplicate.unlink()
+            sums.write_text(f"{pack['sha256']}  {duplicate.name}\n")
+            with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+                c.check_pack(folder, pack)
 
 
 class GitHistoryTest(unittest.TestCase):

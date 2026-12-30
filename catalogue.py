@@ -126,16 +126,10 @@ def checksum(pack):
     return f"{pack['sha256']}  {pack_tag(pack)}.pwlp\n".encode('ascii')
 
 
-def check_pack(directory, pack, *, legacy=False):
+def check_pack(directory, pack):
     name = pack_tag(pack) + '.pwlp'
     expected = {name, 'SHA256SUMS'}
     sums = checksum(pack)
-    if legacy:
-        # The first ten releases retain their original checksums and files.
-        original = pack_tag(pack) + '.pwc'
-        expected.add(original)
-        sums = sums.replace(b'.pwlp', b'.pwc')
-        require(digest(directory / original) == pack['sha256'], 'Legacy pack mismatch')
     require({p.name for p in directory.iterdir()} == expected,
             f'{name}: unexpected assets')
     data = directory / name
@@ -162,7 +156,7 @@ def audit(app, source=None):
             directory = root / tag
             subprocess.run(['gh', 'release', 'download', tag, '--repo', REPO,
                             '--dir', str(directory)], check=True)
-            check_pack(directory, pack, legacy=pack['since'] == 1)
+            check_pack(directory, pack)
             (directory / (tag + '.pwlp')).replace(root / (tag + '.pwlp'))
         verify(app, root, False)
         if source is not None:

@@ -1,6 +1,6 @@
 # Pathwise Catalogue
 
-[Pathwise for Android](https://github.com/Tabletop-Games/Pathwise) downloads campaign puzzles in [individual releases](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases). Each tag such as `pack-000010` holds one 10,000-level Pathwise Level Pack (`.pwlp`) and its SHA256SUMS. The first ten releases retain the original `.pwc` files and checksum filenames. The audit verifies both copies against the signed digest. GitHub also supplies source archives.
+[Pathwise for Android](https://github.com/Tabletop-Games/Pathwise) downloads campaign puzzles in [individual releases](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases). Each tag such as `pack-000010` holds one 10,000-level Pathwise Level Pack (`.pwlp`) and its SHA256SUMS. Run `shasum -a 256 -c SHA256SUMS` in the directory containing both downloads. GitHub also supplies source archives.
 
 [Production](production) contains the signed cumulative manifest and signature for build 16. [Git history](https://github.com/Tabletop-Games/Pathwise-Catalogue/commits/main/production/) preserves the previous signed pairs. Build 16 reads the signed pair from GitHub Raw with jsDelivr over GitHub as a fallback. Packs come from GitHub Releases by pack number. Keep the existing npm packages and original Pathwise catalogue-v1 release for build 15. New packs require build 16 or later. Legacy identifiers remain in the signed format.
 
