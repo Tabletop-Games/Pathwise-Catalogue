@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "catalogueVersion": 2,
+  "catalogueVersion": 3,
   "rulesVersion": 2,
   "channel": "production",
   "engine": "2-0d8f7a8131d4,2-624b3c600bb9",
   "packSize": 10000,
-  "totalLevels": 200000,
+  "totalLevels": 300000,
   "packs": [
     {
       "number": 1,
@@ -226,6 +226,116 @@
       "package": "@tabletop-games/pathwise-pack-000020",
       "version": "1.0.0",
       "tag": "catalogue-v2"
+    },
+    {
+      "number": 21,
+      "first": 200001,
+      "last": 210000,
+      "bytes": 411675,
+      "sha256": "a7a4e75cb7a8e1c58e9f26acead8f4626037540cfc87d75546ffafda664b1e04",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000021",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 22,
+      "first": 210001,
+      "last": 220000,
+      "bytes": 411383,
+      "sha256": "2c37dd7a7058c411bece2cf09233c3888f9b91fbb83ca3d16d52a436d62859a9",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000022",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 23,
+      "first": 220001,
+      "last": 230000,
+      "bytes": 411293,
+      "sha256": "3ee4d9af4c24b31ce1a24c4b5abd8e2e05283768e7d0f501b2fa6143be41f635",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000023",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 24,
+      "first": 230001,
+      "last": 240000,
+      "bytes": 411778,
+      "sha256": "52302cfb0600af566fa9b54e78f22cb88acb297df2c2fffba266b397d438a4e2",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000024",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 25,
+      "first": 240001,
+      "last": 250000,
+      "bytes": 412494,
+      "sha256": "b0af5394ead1fd364ed8218977716b22331ffc8f20dc8aa6d097faca4df904fd",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000025",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 26,
+      "first": 250001,
+      "last": 260000,
+      "bytes": 412477,
+      "sha256": "249792c94f71082d2c67bd4f8d7abe2514a43f52c141eebae3ef65066ebb002a",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000026",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 27,
+      "first": 260001,
+      "last": 270000,
+      "bytes": 412578,
+      "sha256": "72445406094a5b5650e2233aa912e762e96a1375c2b00b63dd3db647fa855c6c",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000027",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 28,
+      "first": 270001,
+      "last": 280000,
+      "bytes": 412606,
+      "sha256": "c9fb6acc251496c9385aa94a80414a68098dd532e680d9fa5f9048e7ca595855",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000028",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 29,
+      "first": 280001,
+      "last": 290000,
+      "bytes": 412662,
+      "sha256": "3fed7cd9f38e0cc70f5e184be246c80a2e82dab3ad57529e6740901d4117a56a",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000029",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
+    },
+    {
+      "number": 30,
+      "first": 290001,
+      "last": 300000,
+      "bytes": 411410,
+      "sha256": "32dde947da459f466a6bc83a6244b3390382c83be911f014eea8dd8eef4dca5e",
+      "since": 3,
+      "package": "@tabletop-games/pathwise-pack-000030",
+      "version": "1.0.0",
+      "tag": "catalogue-v3"
     }
   ]
 }
