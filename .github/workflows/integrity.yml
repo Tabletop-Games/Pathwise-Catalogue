@@ -1,0 +1,40 @@
+name: Catalogue integrity
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest
+      - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        with:
+          repository: Tabletop-Games/Pathwise
+          ref: d7284f8eb43c4b69ac206b24410262ba7c4229ea
+          path: app
+          persist-credentials: false
+      - name: Install pinned verifier
+        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        working-directory: app
+        run: |
+          git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - name: Verify every published pack
+        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 catalogue.py --app app audit
