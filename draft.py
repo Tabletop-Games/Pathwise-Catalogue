@@ -61,7 +61,7 @@ def main():
             check(info, tag, assets)
             if args.publish and info['isDraft']:
                 subprocess.run(['gh', 'release', 'edit', tag, '--repo', REPO,
-                                '--draft=false', '--latest=false'], check=True)
+                                '--draft=false', '--latest' if pack == packs[-1] else '--latest=false'], check=True)
                 info = release(tag)
                 check(info, tag, assets)
                 require(not info['isDraft'], f'{tag}: still draft')

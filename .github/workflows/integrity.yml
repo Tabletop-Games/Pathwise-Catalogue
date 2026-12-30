@@ -19,21 +19,21 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest
       - uses: actions/checkout@v4
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: github.event_name != 'pull_request'
         with:
           repository: Tabletop-Games/Pathwise
           ref: d7284f8eb43c4b69ac206b24410262ba7c4229ea
           path: app
           persist-credentials: false
       - name: Install pinned verifier
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: github.event_name != 'pull_request'
         working-directory: app
         run: |
           git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
       - name: Verify every published pack
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 catalogue.py --app app audit
