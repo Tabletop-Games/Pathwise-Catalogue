@@ -71,36 +71,71 @@ def stage(source, destination, app, full):
         require((source / name).read_bytes() == (latest / name).read_bytes(),
                 f'{name} differs from reviewed archive')
     verify(app, source, full)
-    names = list(FILES) + [f"pack-{p['number']:06d}.pwc" for p in packs
-                            if p['since'] == len(folders)]
     destination.mkdir(parents=True, exist_ok=False)
-    for name in names:
-        shutil.copyfile(source / name, destination / name)
-    checks = ''.join(f'{digest(destination / name)}  {name}\n' for name in names)
-    (destination / 'SHA256SUMS').write_text(checks, encoding='ascii')
-    print(f'{latest.name}: {len(names)-2} new packs, {len(packs)*10000:,} total levels')
+    for pack in packs:
+        if pack['since'] != len(folders):
+            continue
+        tag = pack_tag(pack)
+        directory = destination / tag
+        directory.mkdir()
+        name = tag + '.pwc'
+        shutil.copyfile(source / name, directory / name)
+        (directory / 'SHA256SUMS').write_bytes(checksum(pack))
+        check_pack(directory, pack)
+    print(f'{latest.name}: {len(packs)*10000:,} total levels')
 
 
-def audit(app):
+def pack_tag(pack):
+    return f"pack-{pack['number']:06d}"
+
+
+def checksum(pack):
+    return f"{pack['sha256']}  {pack_tag(pack)}.pwc\n".encode('ascii')
+
+
+def check_pack(directory, pack):
+    name = pack_tag(pack) + '.pwc'
+    require({p.name for p in directory.iterdir()} == {name, 'SHA256SUMS'},
+            f'{name}: unexpected assets')
+    data = directory / name
+    require(data.stat().st_size == pack['bytes'] and digest(data) == pack['sha256'],
+            f'{name}: pack mismatch')
+    require((directory / 'SHA256SUMS').read_bytes() == checksum(pack),
+            f'{name}: checksum mismatch')
+
+
+def active(folders):
+    for i, folder in enumerate(folders, 1):
+        if all((ROOT / 'production' / name).read_bytes() == (folder / name).read_bytes()
+               for name in FILES):
+            return i
+    raise ValueError('Production must match a reviewed signed pair')
+
+
+def audit(app, promote=False):
     folders, packs = history(ROOT / 'manifests')
+    current = active(folders)
+    if promote:
+        require(len(folders) == current + 1, 'Expected exactly one pending version')
+    version = len(folders) if promote else current
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        for version, folder in enumerate(folders, 1):
-            batch = root / folder.name
-            subprocess.run(['gh', 'release', 'download', folder.name, '--repo', REPO,
-                            '--dir', str(batch)], check=True)
-            names = list(FILES) + [f"pack-{p['number']:06d}.pwc" for p in packs
-                                    if p['since'] == version]
-            require({p.name for p in batch.iterdir()} == set(names) | {'SHA256SUMS'},
-                    f'{folder.name}: unexpected assets')
-            checks = ''.join(f'{digest(batch / name)}  {name}\n' for name in names)
-            require((batch / 'SHA256SUMS').read_text() == checks, 'Checksum mismatch')
-            for name in FILES:
-                require((folder / name).read_bytes() == (batch / name).read_bytes(),
-                        f'{folder.name}: {name} changed')
-            for name in names:
-                (batch / name).replace(root / name)
+        for name in FILES:
+            shutil.copyfile(folders[version-1] / name, root / name)
+        for pack in packs:
+            if pack['since'] > version:
+                break
+            tag = pack_tag(pack)
+            directory = root / tag
+            subprocess.run(['gh', 'release', 'download', tag, '--repo', REPO,
+                            '--dir', str(directory)], check=True)
+            check_pack(directory, pack)
+            (directory / (tag + '.pwc')).replace(root / (tag + '.pwc'))
         verify(app, root, False)
+        if promote:
+            for name in FILES:
+                shutil.copyfile(root / name, ROOT / 'production' / name)
+            print('Review and commit both production files together.')
 
 
 if __name__ == '__main__':
@@ -112,8 +147,9 @@ if __name__ == '__main__':
     build.add_argument('destination', type=Path)
     build.add_argument('--recertify', action='store_true')
     modes.add_parser('audit')
+    modes.add_parser('promote')
     args = parser.parse_args()
     if args.mode == 'stage':
         stage(args.source.resolve(), args.destination, args.app, args.recertify)
     else:
-        audit(args.app)
+        audit(args.app, args.mode == "promote")

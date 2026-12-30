@@ -10,3 +10,6 @@
 !/.github/
 !/.github/workflows/
 !/.github/workflows/*.yml
+!/production/
+!/production/manifest.json
+!/production/manifest.sig

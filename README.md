@@ -1,30 +1,34 @@
 # Pathwise Catalogue
 
-Signed campaign data for [Pathwise on Android](https://github.com/Tabletop-Games/Pathwise). For the game itself, use the [app releases](https://github.com/Tabletop-Games/Pathwise/releases/tag/v1.0.0).
+[Pathwise for Android](https://github.com/Tabletop-Games/Pathwise) downloads campaign puzzles in [individual releases](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases). Each tag such as `pack-000010` holds one 10,000-level Pathwise Catalogue file and its SHA256SUMS. GitHub also supplies source archives.
 
-Each [catalogue release](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases) adds immutable packs of 10,000 levels. The signed manifest lists the entire campaign. Download a pack from the tag recorded in its entry. The first release mirrors the original catalogue byte for byte. Existing Android clients keep their original download URLs.
+[Production](production) contains the signed cumulative manifest and signature for build 16. Each pair matches a reviewed [archive](manifests). The signed tag field still identifies the legacy batch on the application repository. The dedicated mirror uses the pack number. Keep the original assets while older builds depend on them.
 
-## Verify published data
+## Verify
 
-Use Python 3.10+, GitHub CLI and a clean checkout of the [pinned verifier](https://github.com/Tabletop-Games/Pathwise/tree/d7284f8eb43c4b69ac206b24410262ba7c4229ea) with Flutter dependencies installed. Run from this repository.
+Use Python 3.10+, authenticated GitHub CLI and a clean checkout of [the pinned application verifier](https://github.com/Tabletop-Games/Pathwise/tree/d7284f8eb43c4b69ac206b24410262ba7c4229ea) with Flutter dependencies installed.
 
 ```sh
 python3 -m unittest
 python3 catalogue.py --app ../Pathwise audit
 ```
 
-The audit downloads every batch, compares archived manifests and checksums, then runs the game's production verifier over all packs. The trusted public key comes from the application. SHA256SUMS alone cannot authenticate a release.
+The audit downloads every active release, checks its exact assets and hashes, then verifies all packs against the signed manifest using the game's trusted public key.
 
-## Add a batch
+## Publish
 
-Follow the [production guide](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-production/) and the [publishing guide](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-publishing/). Review the next signed pair in manifests/catalogue-vN before release. Preserve every previous entry. Stage from a complete verified export into a new directory.
+1. Follow the [production](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-production/) and [publishing](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-publishing/) guides. Publish immutable npm packs first. Commit one reviewed signed pair under manifests/catalogue-vN on main. Leave production unchanged.
+2. Run the first command below against the full signed export. New batches are re-certified before staging. Inspect each draft. Matching releases are reused on retries. Mismatches stop publication.
+3. Run the second command to publish the drafts. Publish the original GitHub batch for legacy clients. Then run the third command to download and verify all releases before updating production locally.
 
 ```sh
-python3 catalogue.py --app ../Pathwise stage ../signed-export ../release-assets --recertify
+python3 draft.py --app ../Pathwise ../signed-export
+python3 draft.py --app ../Pathwise --publish ../signed-export
+python3 catalogue.py --app ../Pathwise promote
 ```
 
-Alternatively, run `python3 draft.py --app ../Pathwise ../signed-export` on clean published main to re-certify all puzzles, stage the batch and verify the uploaded draft against GitHub’s digests. This requires release write access.
+4. Review and commit both production files together. Verify the public URLs and run the audit. Publish the signed npm manifest last. Never overwrite a published pack or commit signing keys. A failed promotion leaves the previous production pair on GitHub.
 
-Publish only the staged files under the corresponding tag. Review a draft before publication and run the audit afterward. Never replace a released asset. Correct a publication by appending a new version. Keep private keys and generation ledgers offline.
+For local staging use `python3 catalogue.py --app ../Pathwise stage ../signed-export ../release-assets --recertify` with a new output directory.
 
-The verifier and campaign data are distributed under [GPL-3.0](LICENSE). See the [Pathwise source and credits](https://tabletop-games.github.io/Pathwise/project/credits/).
+[GPL-3.0](LICENSE) · [Credits](https://tabletop-games.github.io/Pathwise/project/credits/)

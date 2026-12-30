@@ -42,3 +42,20 @@ class HistoryTest(unittest.TestCase):
             data['packs'][index][key] = value
             with self.assertRaises(ValueError):
                 c.validate(data, 2, self.original)
+
+    def test_production_pair(self):
+        folders, _ = c.history(c.ROOT / 'manifests')
+        self.assertIn(c.active(folders), (len(folders), len(folders)-1))
+
+    def test_pack_assets(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = c.Path(tmp)
+            file = folder / 'pack-000010.pwc'
+            file.write_bytes(b'test')
+            pack = dict(self.original[9], bytes=4, sha256=c.digest(file))
+            (folder / 'SHA256SUMS').write_bytes(c.checksum(pack))
+            c.check_pack(folder, pack)
+            file.write_bytes(b'fail')
+            with self.assertRaises(ValueError):
+                c.check_pack(folder, pack)
