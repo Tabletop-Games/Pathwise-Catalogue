@@ -3,10 +3,6 @@
 !/LICENSE
 !/README.md
 !/*.py
-!/manifests/
-!/manifests/catalogue-v*/
-!/manifests/catalogue-v*/manifest.json
-!/manifests/catalogue-v*/manifest.sig
 !/.github/
 !/.github/workflows/
 !/.github/workflows/*.yml

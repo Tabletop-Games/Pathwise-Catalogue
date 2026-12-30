@@ -1,5 +1,7 @@
 import copy
 import json
+import subprocess
+import tempfile
 import unittest
 
 import catalogue as c
@@ -18,11 +20,12 @@ def extend(packs, version, count):
 
 class HistoryTest(unittest.TestCase):
     def setUp(self):
-        self.original = c.validate(json.loads(
-            (c.ROOT/'manifests/catalogue-v1/manifest.json').read_bytes()), 1, [])
+        data = json.loads((c.ROOT / 'production' / 'manifest.json').read_bytes())
+        self.original = [pack for pack in data['packs'] if pack['since'] == 1]
 
     def test_current(self):
-        c.history(c.ROOT/'manifests')
+        version, packs = c.history()
+        self.assertEqual(version, packs[-1]['since'])
 
     def test_synthetic_ten_million(self):
         packs = self.original
@@ -43,12 +46,7 @@ class HistoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.validate(data, 2, self.original)
 
-    def test_production_pair(self):
-        folders, _ = c.history(c.ROOT / 'manifests')
-        self.assertIn(c.active(folders), (len(folders), len(folders)-1))
-
     def test_pack_assets(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             folder = c.Path(tmp)
             file = folder / 'pack-000010.pwc'
@@ -59,3 +57,65 @@ class HistoryTest(unittest.TestCase):
             file.write_bytes(b'fail')
             with self.assertRaises(ValueError):
                 c.check_pack(folder, pack)
+
+
+class GitHistoryTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = c.Path(temp.name)
+        self.production = self.root / 'production'
+        self.production.mkdir()
+        self.source = self.root / 'candidate'
+        self.source.mkdir()
+        self.git('init', '-q')
+        original = json.loads((c.ROOT / 'production/manifest.json').read_bytes())
+        initial = [p for p in original['packs'] if p['since'] == 1]
+        self.first = extend(initial, 1, 0)
+        self.second = extend(initial, 2, 1)
+        self.commit(self.first, b'first')
+        self.write(self.source, self.second, b'second')
+
+    def git(self, *args):
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+                        '-c', 'commit.gpgsign=false', *args], cwd=self.root, check=True)
+
+    def write(self, directory, data, signature):
+        (directory / 'manifest.json').write_text(json.dumps(data))
+        (directory / 'manifest.sig').write_bytes(signature)
+
+    def commit(self, data, signature):
+        self.write(self.production, data, signature)
+        self.git('add', 'production')
+        self.git('commit', '-qm', 'Promote')
+
+    def test_append_and_replay(self):
+        self.assertEqual(c.candidate(self.source, self.root), (2, self.second['packs']))
+        self.commit(self.second, b'second')
+        self.git('commit', '--allow-empty', '-qm', 'Unrelated change')
+        self.assertEqual(c.history(self.root), (2, self.second['packs']))
+        with self.assertRaises(ValueError):
+            c.candidate(self.source, self.root)
+
+    def test_changed_old_pack(self):
+        self.second['packs'][0]['sha256'] = '0' * 64
+        self.commit(self.second, b'second')
+        with self.assertRaisesRegex(ValueError, 'historical'):
+            c.history(self.root)
+
+    def test_gap(self):
+        self.second['catalogueVersion'] = 3
+        self.commit(self.second, b'third')
+        with self.assertRaises(ValueError):
+            c.history(self.root)
+
+    def test_partial_update(self):
+        self.commit(self.second, b'first')
+        with self.assertRaisesRegex(ValueError, 'Signature'):
+            c.history(self.root)
+
+    def test_shallow_checkout(self):
+        self.commit(self.second, b'second')
+        self.git('clone', '-q', '--depth=1', self.root.as_uri(), 'shallow')
+        with self.assertRaisesRegex(ValueError, 'unshallow'):
+            c.history(self.root / 'shallow')

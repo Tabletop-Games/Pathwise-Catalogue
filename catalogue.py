@@ -41,16 +41,52 @@ def validate(data, version, previous):
     return packs
 
 
-def history(root):
+def git(root, *args):
+    return subprocess.check_output(['git', *args], cwd=root).strip().decode()
+
+
+def pair(directory):
+    return tuple((directory / name).read_bytes() for name in FILES)
+
+
+def history(root=ROOT):
+    """Replay published states on main, ignoring intermediate branch commits."""
+    require(git(root, 'rev-parse', '--is-shallow-repository') == 'false',
+            'Full history required. Run git fetch --unshallow')
+    paths = ['production/' + name for name in FILES]
+    commits = git(root, 'log', '--first-parent', '--reverse', '--format=%H',
+                  'HEAD', '--', *paths).splitlines()
+    require(commits, 'Missing production history')
     packs = []
-    folders = sorted(root.glob('catalogue-v*'), key=lambda d: int(d.name.split('-v')[1]))
-    require(folders, 'Missing catalogue history')
-    for version, folder in enumerate(folders, 1):
-        require(folder.name == f'catalogue-v{version}', 'Gap in catalogue history')
-        for name in FILES:
-            require(0 < (folder / name).stat().st_size <= 1 << 20, 'Client download limit')
-        packs = validate(json.loads((folder / FILES[0]).read_bytes()), version, packs)
-    return folders, packs
+    previous = None
+    for version, commit in enumerate(commits, 1):
+        current = tuple(subprocess.check_output(['git', 'show', f'{commit}:{path}'],
+                                                cwd=root) for path in paths)
+        require(all(0 < len(data) <= 1 << 20 for data in current), 'Client download limit')
+        require(not previous or current[1] != previous[1], 'Signature must change with manifest')
+        packs = validate(json.loads(current[0]), version, packs)
+        previous = current
+    require(pair(root / 'production') == previous, 'Uncommitted production changes')
+    return len(commits), packs
+
+
+def candidate(source, root=ROOT):
+    version, previous = history(root)
+    data, signature = pair(source)
+    require(0 < len(data) <= 1 << 20 and 0 < len(signature) <= 1 << 20,
+            'Client download limit')
+    require(signature != (root / 'production' / FILES[1]).read_bytes(),
+            'Expected a new signed export')
+    return version + 1, validate(json.loads(data), version + 1, previous)
+
+
+def published_head():
+    head = git(ROOT, 'rev-parse', 'HEAD')
+    remote = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/main',
+                                      '--jq', '.sha'], text=True).strip()
+    require(head == remote and not git(ROOT, 'status', '--porcelain'),
+            'Use clean published main')
+    return head
 
 
 def verify(app, directory, full):
@@ -65,15 +101,11 @@ def verify(app, directory, full):
 
 
 def stage(source, destination, app, full):
-    folders, packs = history(ROOT / 'manifests')
-    latest = folders[-1]
-    for name in FILES:
-        require((source / name).read_bytes() == (latest / name).read_bytes(),
-                f'{name} differs from reviewed archive')
+    version, packs = candidate(source)
     verify(app, source, full)
     destination.mkdir(parents=True, exist_ok=False)
     for pack in packs:
-        if pack['since'] != len(folders):
+        if pack['since'] != version:
             continue
         tag = pack_tag(pack)
         directory = destination / tag
@@ -82,7 +114,8 @@ def stage(source, destination, app, full):
         shutil.copyfile(source / name, directory / name)
         (directory / 'SHA256SUMS').write_bytes(checksum(pack))
         check_pack(directory, pack)
-    print(f'{latest.name}: {len(packs)*10000:,} total levels')
+    print(f'Catalogue {version}: {len(packs)*10000:,} total levels')
+    return [pack for pack in packs if pack['since'] == version]
 
 
 def pack_tag(pack):
@@ -104,27 +137,19 @@ def check_pack(directory, pack):
             f'{name}: checksum mismatch')
 
 
-def active(folders):
-    for i, folder in enumerate(folders, 1):
-        if all((ROOT / 'production' / name).read_bytes() == (folder / name).read_bytes()
-               for name in FILES):
-            return i
-    raise ValueError('Production must match a reviewed signed pair')
-
-
-def audit(app, promote=False):
-    folders, packs = history(ROOT / 'manifests')
-    current = active(folders)
-    if promote:
-        require(len(folders) == current + 1, 'Expected exactly one pending version')
-    version = len(folders) if promote else current
+def audit(app, source=None):
+    if source is None:
+        _, packs = history()
+        directory = ROOT / 'production'
+    else:
+        head = published_head()
+        _, packs = candidate(source)
+        directory = source
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name in FILES:
-            shutil.copyfile(folders[version-1] / name, root / name)
+            shutil.copyfile(directory / name, root / name)
         for pack in packs:
-            if pack['since'] > version:
-                break
             tag = pack_tag(pack)
             directory = root / tag
             subprocess.run(['gh', 'release', 'download', tag, '--repo', REPO,
@@ -132,7 +157,10 @@ def audit(app, promote=False):
             check_pack(directory, pack)
             (directory / (tag + '.pwc')).replace(root / (tag + '.pwc'))
         verify(app, root, False)
-        if promote:
+        if source is not None:
+            require(head == published_head(), 'Main changed during verification')
+            _, checked = candidate(root)
+            require(checked == packs, 'Candidate changed during verification')
             for name in FILES:
                 shutil.copyfile(root / name, ROOT / 'production' / name)
             print('Review and commit both production files together.')
@@ -147,9 +175,9 @@ if __name__ == '__main__':
     build.add_argument('destination', type=Path)
     build.add_argument('--recertify', action='store_true')
     modes.add_parser('audit')
-    modes.add_parser('promote')
+    modes.add_parser('promote').add_argument('source', type=Path)
     args = parser.parse_args()
     if args.mode == 'stage':
         stage(args.source.resolve(), args.destination, args.app, args.recertify)
     else:
-        audit(args.app, args.mode == "promote")
+        audit(args.app, args.source.resolve() if args.mode == 'promote' else None)

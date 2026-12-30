@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from catalogue import ROOT, REPO, digest, history, pack_tag, require, stage
+from catalogue import REPO, digest, published_head, pack_tag, require, stage
 
 
 def release(tag):
@@ -31,18 +31,12 @@ def main():
     parser.add_argument('--publish', action='store_true')
     parser.add_argument('source', type=Path)
     args = parser.parse_args()
-    folders, packs = history(ROOT / 'manifests')
-    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    remote = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/main',
-                                      '--jq', '.sha'], text=True).strip()
-    require(head == remote and not subprocess.check_output(['git', 'status', '--porcelain'],
-                                                           cwd=ROOT), 'Use clean published main')
+    head = published_head()
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp) / 'assets'
-        stage(args.source.resolve(), directory, args.app, not args.publish and len(folders) > 1)
+        packs = stage(args.source.resolve(), directory, args.app, not args.publish)
+        require(head == published_head(), "Main changed during staging")
         for pack in packs:
-            if pack['since'] != len(folders):
-                continue
             tag = pack_tag(pack)
             assets = sorted((directory / tag).iterdir())
             info = release(tag)
