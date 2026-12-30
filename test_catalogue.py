@@ -49,7 +49,7 @@ class HistoryTest(unittest.TestCase):
     def test_pack_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = c.Path(tmp)
-            file = folder / 'pack-000010.pwc'
+            file = folder / 'pack-000010.pwlp'
             file.write_bytes(b'test')
             pack = dict(self.original[9], bytes=4, sha256=c.digest(file))
             (folder / 'SHA256SUMS').write_bytes(c.checksum(pack))
@@ -57,6 +57,23 @@ class HistoryTest(unittest.TestCase):
             file.write_bytes(b'fail')
             with self.assertRaises(ValueError):
                 c.check_pack(folder, pack)
+
+
+    def test_original_release_requires_both_matching_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = c.Path(tmp)
+            original = folder / 'pack-000010.pwc'
+            original.write_bytes(b'test')
+            pack = dict(self.original[9], bytes=4, sha256=c.digest(original))
+            (folder / 'SHA256SUMS').write_text(f"{pack['sha256']}  {original.name}\n")
+            alias = original.with_suffix('.pwlp')
+            alias.write_bytes(b'test')
+            c.check_pack(folder, pack, legacy=True)
+            with self.assertRaises(ValueError):
+                c.check_pack(folder, pack)
+            alias.write_bytes(b'fail')
+            with self.assertRaises(ValueError):
+                c.check_pack(folder, pack, legacy=True)
 
 
 class GitHistoryTest(unittest.TestCase):

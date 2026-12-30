@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO = 'Tabletop-Games/Pathwise-Catalogue'
-APP = 'd7284f8eb43c4b69ac206b24410262ba7c4229ea'
+APP = '6226be17a972488e8dbe4525d9fe8297f0f8fa30'
 FILES = ('manifest.json', 'manifest.sig')
 
 
@@ -110,7 +110,7 @@ def stage(source, destination, app, full):
         tag = pack_tag(pack)
         directory = destination / tag
         directory.mkdir()
-        name = tag + '.pwc'
+        name = tag + '.pwlp'
         shutil.copyfile(source / name, directory / name)
         (directory / 'SHA256SUMS').write_bytes(checksum(pack))
         check_pack(directory, pack)
@@ -123,17 +123,25 @@ def pack_tag(pack):
 
 
 def checksum(pack):
-    return f"{pack['sha256']}  {pack_tag(pack)}.pwc\n".encode('ascii')
+    return f"{pack['sha256']}  {pack_tag(pack)}.pwlp\n".encode('ascii')
 
 
-def check_pack(directory, pack):
-    name = pack_tag(pack) + '.pwc'
-    require({p.name for p in directory.iterdir()} == {name, 'SHA256SUMS'},
+def check_pack(directory, pack, *, legacy=False):
+    name = pack_tag(pack) + '.pwlp'
+    expected = {name, 'SHA256SUMS'}
+    sums = checksum(pack)
+    if legacy:
+        # The first ten releases retain their original checksums and files.
+        original = pack_tag(pack) + '.pwc'
+        expected.add(original)
+        sums = sums.replace(b'.pwlp', b'.pwc')
+        require(digest(directory / original) == pack['sha256'], 'Legacy pack mismatch')
+    require({p.name for p in directory.iterdir()} == expected,
             f'{name}: unexpected assets')
     data = directory / name
     require(data.stat().st_size == pack['bytes'] and digest(data) == pack['sha256'],
             f'{name}: pack mismatch')
-    require((directory / 'SHA256SUMS').read_bytes() == checksum(pack),
+    require((directory / 'SHA256SUMS').read_bytes() == sums,
             f'{name}: checksum mismatch')
 
 
@@ -154,8 +162,8 @@ def audit(app, source=None):
             directory = root / tag
             subprocess.run(['gh', 'release', 'download', tag, '--repo', REPO,
                             '--dir', str(directory)], check=True)
-            check_pack(directory, pack)
-            (directory / (tag + '.pwc')).replace(root / (tag + '.pwc'))
+            check_pack(directory, pack, legacy=pack['since'] == 1)
+            (directory / (tag + '.pwlp')).replace(root / (tag + '.pwlp'))
         verify(app, root, False)
         if source is not None:
             require(head == published_head(), 'Main changed during verification')

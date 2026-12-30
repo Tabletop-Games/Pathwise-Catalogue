@@ -23,7 +23,7 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           repository: Tabletop-Games/Pathwise
-          ref: d7284f8eb43c4b69ac206b24410262ba7c4229ea
+          ref: 6226be17a972488e8dbe4525d9fe8297f0f8fa30
           path: app
           persist-credentials: false
       - name: Install pinned verifier
